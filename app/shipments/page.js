@@ -17,6 +17,8 @@ export default function ShipmentsPage() {
   const [live, setLive] = useState(null);
   const [tracking, setTracking] = useState(false);
   const [search, setSearch] = useState('');
+  const [newBoxCount, setNewBoxCount] = useState('');
+  const [rebooking, setRebooking] = useState(false);
 
   const load = () => {
     fetch('/api/shipments').then(r => r.json()).then(setShipments);
@@ -34,7 +36,7 @@ export default function ShipmentsPage() {
     }
   }, [edit.trainNumber, edit.trainDate]);
 
-  const openDrawer = (s) => { setSelected(s); setEdit({ ...s }); setTab('parties'); setLive(null); };
+  const openDrawer = (s) => { setSelected(s); setEdit({ ...s }); setTab('parties'); setLive(null); setNewBoxCount(String((s.boxAWBs || []).length || 1)); };
   const closeDrawer = () => setSelected(null);
   const customerName = (id) => customers.find(c => c.id === id)?.name || '—';
   const warehouseName = (id) => warehouses.find(w => w.id === id)?.name || '—';
@@ -90,6 +92,28 @@ export default function ShipmentsPage() {
     });
     load();
     alert('Saved');
+  };
+
+  const rebookBoxes = async () => {
+    const count = parseInt(newBoxCount, 10);
+    if (!count || count < 1) { alert('Enter a valid box count'); return; }
+    if (!confirm(`This will cancel Master AWB ${selected.masterAWB} and create a new booking with ${count} boxes. Continue?`)) return;
+    setRebooking(true);
+    try {
+      const res = await fetch(`/api/shipments/${selected.id}/rebook`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ boxCount: count }),
+      });
+      const data = await res.json();
+      if (!res.ok || data.error) throw new Error(data.error || 'Failed');
+      alert(`New Master AWB ${data.masterAWB} created with ${data.boxCount} boxes. Old AWB cancelled.`);
+      closeDrawer();
+      load();
+    } catch (err) {
+      alert('Could not update boxes: ' + err.message);
+    }
+    setRebooking(false);
   };
 
   const track = async () => {
@@ -198,11 +222,15 @@ export default function ShipmentsPage() {
                 <td style={td} onClick={() => openDrawer(s)}>{s.trainNumber ? `${s.trainNumber} ${s.trainName || ''}` : '—'}</td>
                 <td style={td} onClick={() => openDrawer(s)}>{boxCount(s)}</td>
                 <td style={td}>
-                  <span style={{
-                    padding: '2px 8px', borderRadius: 10, fontSize: 11, fontWeight: 500,
-                    background: s.trainStatus === 'delayed' ? '#fef3c7' : s.trainStatus === 'on-time' ? '#d1fae5' : s.trainStatus === 'delivered' ? '#dbeafe' : '#f1f5f9',
-                    color: s.trainStatus === 'delayed' ? '#92400e' : s.trainStatus === 'on-time' ? '#065f46' : s.trainStatus === 'delivered' ? '#1e40af' : '#64748b',
-                  }}>{s.trainStatus || 'booked'}</span>
+                  {s.status === 'cancelled' ? (
+                    <span style={{ padding: '2px 8px', borderRadius: 10, fontSize: 11, fontWeight: 600, background: '#fee2e2', color: '#991b1b' }}>Cancelled</span>
+                  ) : (
+                    <span style={{
+                      padding: '2px 8px', borderRadius: 10, fontSize: 11, fontWeight: 500,
+                      background: s.trainStatus === 'delayed' ? '#fef3c7' : s.trainStatus === 'on-time' ? '#d1fae5' : s.trainStatus === 'delivered' ? '#dbeafe' : '#d1fae5',
+                      color: s.trainStatus === 'delayed' ? '#92400e' : s.trainStatus === 'on-time' ? '#065f46' : s.trainStatus === 'delivered' ? '#1e40af' : '#065f46',
+                    }}>{s.trainStatus || 'Active'}</span>
+                  )}
                 </td>
               </tr>
             ))}
@@ -270,7 +298,14 @@ export default function ShipmentsPage() {
                 <label style={labelStyle}>Remarks</label>
                 <input value={edit.remarks || ''} onChange={e => setEdit({...edit, remarks: e.target.value})} style={inputStyle} />
                 <label style={labelStyle}>Box Count</label>
-                <div style={{ fontSize: 13, color: '#5b6b82' }}>{(edit.boxes || []).reduce((s, b) => s + Number(b.count || 1), 0) || '—'}</div>
+                <div style={{ fontSize: 12, color: '#5b6b82', marginBottom: 6 }}>Current: {(edit.boxAWBs || []).length || 1} boxes</div>
+                <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                  <input type="number" min="1" value={newBoxCount} onChange={e => setNewBoxCount(e.target.value)} style={{ ...inputStyle, width: 100 }} />
+                  <button onClick={rebookBoxes} disabled={rebooking} style={{ background: '#dc2626', color: '#fff', border: 'none', padding: '8px 12px', borderRadius: 8, cursor: 'pointer', fontSize: 12, fontWeight: 600 }}>
+                    {rebooking ? 'Updating...' : 'Update Boxes'}
+                  </button>
+                </div>
+                <div style={{ fontSize: 11, color: '#94a3b8', marginTop: 4 }}>Changing boxes cancels this AWB and creates a new one.</div>
               </div>
             )}
 
