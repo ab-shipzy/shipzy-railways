@@ -17,6 +17,9 @@ export default function ShipmentsPage() {
   const [live, setLive] = useState(null);
   const [tracking, setTracking] = useState(false);
   const [search, setSearch] = useState('');
+  const [docs, setDocs] = useState([]);
+  const [docNote, setDocNote] = useState('');
+  const [uploading, setUploading] = useState(false);
   const [newBoxCount, setNewBoxCount] = useState('');
   const [rebooking, setRebooking] = useState(false);
 
@@ -36,7 +39,14 @@ export default function ShipmentsPage() {
     }
   }, [edit.trainNumber, edit.trainDate]);
 
-  const openDrawer = (s) => { setSelected(s); setEdit({ ...s }); setTab('parties'); setLive(null); setNewBoxCount(String((s.boxAWBs || []).length || 1)); };
+  const openDrawer = (s) => { setSelected(s); setEdit({ ...s }); setTab('parties'); setLive(null); setNewBoxCount(String((s.boxAWBs || []).length || 1)); loadDocs(s.id); };
+  const loadDocs = async (id) => {
+    try {
+      const r = await fetch('/api/shipments/' + id + '/documents');
+      const d = await r.json();
+      setDocs(Array.isArray(d) ? d : []);
+    } catch { setDocs([]); }
+  };
   const closeDrawer = () => setSelected(null);
   const customerName = (id) => customers.find(c => c.id === id)?.name || '—';
   const warehouseName = (id) => warehouses.find(w => w.id === id)?.name || '—';
@@ -114,6 +124,27 @@ export default function ShipmentsPage() {
       alert('Could not update boxes: ' + err.message);
     }
     setRebooking(false);
+  };
+
+  const uploadDoc = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file || !selected) return;
+    setUploading(true);
+    const form = new FormData();
+    form.append('file', file);
+    form.append('note', docNote);
+    const res = await fetch('/api/shipments/' + selected.id + '/documents', { method: 'POST', body: form });
+    const data = await res.json();
+    setUploading(false);
+    setDocNote('');
+    e.target.value = '';
+    if (data.error) alert(data.error);
+    else loadDocs(selected.id);
+  };
+  const deleteDoc = async (id) => {
+    if (!confirm('Delete this file?')) return;
+    await fetch('/api/documents/' + id, { method: 'DELETE' });
+    loadDocs(selected.id);
   };
 
   const track = async () => {
@@ -252,7 +283,7 @@ export default function ShipmentsPage() {
             </div>
 
             <div style={{ display: 'flex', gap: 4, marginBottom: 16, borderBottom: '1px solid #e5eaf3' }}>
-              {['parties', 'details', 'train', 'invoice', 'cost', 'revenue'].map(t => (
+              {['parties', 'details', 'train', 'invoice', 'cost', 'revenue', 'documents'].map(t => (
                 <button key={t} onClick={() => setTab(t)} style={{
                   padding: '8px 12px', border: 'none', background: 'none', cursor: 'pointer', fontSize: 13,
                   fontWeight: tab === t ? 600 : 500, color: tab === t ? '#146bff' : '#5b6b82',
@@ -360,6 +391,28 @@ export default function ShipmentsPage() {
                   </div>
                 ))}
                 <button onClick={() => setEdit({...edit, revenues: {...edit.revenues, extra: [...(edit.revenues?.extra || []), {name: '', amount: ''}]}})} style={{ marginTop: 8, background: '#fff', border: '1px solid #e5eaf3', padding: '6px 12px', borderRadius: 6, fontSize: 12, cursor: 'pointer' }}>+ Add Revenue</button>
+              </div>
+            )}
+
+            {tab === 'documents' && (
+              <div>
+                <label style={labelStyle}>Note (optional)</label>
+                <input value={docNote} onChange={e => setDocNote(e.target.value)} placeholder="e.g. Invoice photo, packing list" style={inputStyle} />
+                <label style={{ ...labelStyle, marginTop: 12 }}>Upload document or picture</label>
+                <input type="file" accept="image/*,.pdf,.doc,.docx,.xls,.xlsx" onChange={uploadDoc} disabled={uploading} style={{ fontSize: 13 }} />
+                {uploading && <div style={{ fontSize: 12, color: '#5b6b82', marginTop: 8 }}>Uploading...</div>}
+                <div style={{ marginTop: 16 }}>
+                  {docs.length === 0 && <div style={{ fontSize: 13, color: '#94a3b8' }}>No documents yet.</div>}
+                  {docs.map(d => (
+                    <div key={d.id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 0', borderBottom: '1px solid #f1f5f9' }}>
+                      <div style={{ flex: 1 }}>
+                        <a href={'/api/documents/' + d.id} target="_blank" rel="noreferrer" style={{ color: '#146bff', fontSize: 13, fontWeight: 500 }}>{d.filename}</a>
+                        <div style={{ fontSize: 11, color: '#94a3b8' }}>{d.note} {d.size ? Math.round(d.size/1024) + ' KB' : ''}</div>
+                      </div>
+                      <button onClick={() => deleteDoc(d.id)} style={{ background: '#fee2e2', color: '#991b1b', border: 'none', padding: '4px 8px', borderRadius: 6, fontSize: 11, cursor: 'pointer' }}>Delete</button>
+                    </div>
+                  ))}
+                </div>
               </div>
             )}
 
