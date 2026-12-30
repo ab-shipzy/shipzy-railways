@@ -8,6 +8,7 @@ const tabs = [
   { href: '/', label: 'Dashboard', icon: '⌂' },
   { href: '/booking', label: 'Booking', icon: '+' },
   { href: '/shipments', label: 'Shipments', icon: '☰' },
+  { href: '/tracking', label: 'Tracking', icon: '◎' },
   { href: '/settings', label: 'Settings', icon: '⚙' },
 ];
 
