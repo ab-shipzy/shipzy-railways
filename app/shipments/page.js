@@ -17,6 +17,8 @@ export default function ShipmentsPage() {
   const [live, setLive] = useState(null);
   const [tracking, setTracking] = useState(false);
   const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   const [docs, setDocs] = useState([]);
   const [docNote, setDocNote] = useState('');
   const [uploading, setUploading] = useState(false);
@@ -188,6 +190,10 @@ export default function ShipmentsPage() {
     return matchSearch && matchStatus;
   });
 
+  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const paged = filtered.slice((page - 1) * pageSize, page * pageSize);
+
+
   return (
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, flexWrap: 'wrap', gap: 8 }}>
@@ -242,7 +248,7 @@ export default function ShipmentsPage() {
             </tr>
           </thead>
           <tbody>
-            {filtered.map(s => (
+            {paged.map(s => (
               <tr key={s.id} style={{ borderBottom: '1px solid #f1f5f9', background: selectedIds.includes(s.id) ? '#f0f9ff' : '#fff' }}>
                 <td style={td}><input type="checkbox" checked={selectedIds.includes(s.id)} onChange={() => toggleSelect(s.id)} onClick={e => e.stopPropagation()} /></td>
                 <td style={td} onClick={() => openDrawer(s)}>{formatDate(s.createdAt)}</td>
@@ -268,11 +274,29 @@ export default function ShipmentsPage() {
           </tbody>
         </table>
         {filtered.length === 0 && <p style={{ padding: 20, color: '#5b6b82', textAlign: 'center' }}>No shipments found.</p>}
+        {filtered.length > 0 && (
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px 16px', borderTop: '1px solid #e5eaf3', fontSize: 12, color: '#5b6b82' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <span>Show</span>
+              <select value={pageSize} onChange={e => { setPageSize(Number(e.target.value)); setPage(1); }} style={{ border: '1px solid #e5eaf3', borderRadius: 6, padding: '4px 8px' }}>
+                <option value={10}>10</option>
+                <option value={20}>20</option>
+                <option value={50}>50</option>
+              </select>
+              <span>of {filtered.length}</span>
+            </div>
+            <div style={{ display: 'flex', gap: 4 }}>
+              <button onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page <= 1} style={{ padding: '4px 10px', border: '1px solid #e5eaf3', borderRadius: 6, background: '#fff', cursor: page <= 1 ? 'default' : 'pointer' }}>Prev</button>
+              <span style={{ padding: '4px 8px' }}>{page} / {totalPages}</span>
+              <button onClick={() => setPage(p => Math.min(totalPages, p + 1))} disabled={page >= totalPages} style={{ padding: '4px 10px', border: '1px solid #e5eaf3', borderRadius: 6, background: '#fff', cursor: page >= totalPages ? 'default' : 'pointer' }}>Next</button>
+            </div>
+          </div>
+        )}
       </div>
 
       {selected && (
         <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.3)', zIndex: 50 }} onClick={closeDrawer}>
-          <div style={{ position: 'absolute', right: 0, top: 0, bottom: 0, width: 560, background: '#fff', padding: 20, overflowY: 'auto' }} onClick={e => e.stopPropagation()}>
+          <div style={{ position: 'absolute', right: 0, top: 0, bottom: 0, width: 640, background: '#fff', padding: 20, overflowY: 'auto' }} onClick={e => e.stopPropagation()}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 20, paddingBottom: 16, borderBottom: '1px solid #e5eaf3' }}>
               <div>
                 <div style={{ fontSize: 11, color: '#5b6b82', textTransform: 'uppercase', letterSpacing: 0.5 }}>Master AWB</div>
