@@ -151,11 +151,6 @@ export default function ShipmentsPage() {
 
   const track = async () => {
     if (!edit.trainNumber) return;
-    // Use stored data if available
-    if (edit.trainName && edit.originCode && edit.destCode) {
-      setLive({ train_name: edit.trainName, originCode: edit.originCode, destCode: edit.destCode, originDeparture: edit.originDeparture, destEta: edit.destEta });
-      return;
-    }
     setTracking(true);
     const res = await fetch(`/api/trains/${edit.trainNumber}?date=${edit.trainDate || ''}`);
     const data = await res.json();
@@ -451,10 +446,16 @@ export default function ShipmentsPage() {
                 </button>
                 {live && !live.error && (
                   <div style={{ marginTop: 12, padding: 12, background: '#f8fafc', borderRadius: 8, fontSize: 12 }}>
-                    <div style={{ fontWeight: 600 }}>{live.train_name || live.trainName}</div>
+                    <div style={{ fontWeight: 600, marginBottom: 6 }}>{live.train_name || live.trainName || '—'}</div>
                     <div>Status: {live.status_text || live.status || '—'}</div>
                     <div>Delay: {live.delay_minutes != null ? live.delay_minutes + ' min' : '—'}</div>
-                    <div>Position: {live.current_station_name || '—'}</div>
+                    <div>Current: {live.current_station_name || '—'} ({live.current_station_code || ''})</div>
+                    <div style={{ marginTop: 6, borderTop: '1px solid #e5eaf3', paddingTop: 6 }}>
+                      <div>Origin: {live.originCode || live.stations?.[0]?.station_code || '—'} {live.originName || live.stations?.[0]?.station_name || ''}</div>
+                      <div>Departure: {live.originDeparture || live.stations?.[0]?.scheduled_departure || '—'}</div>
+                      <div style={{ marginTop: 4 }}>Dest: {live.destCode || (live.stations && live.stations[live.stations.length-1]?.station_code) || '—'} {live.destName || (live.stations && live.stations[live.stations.length-1]?.station_name) || ''}</div>
+                      <div>ETA: {live.destEta || live.eta_destination_at || '—'}</div>
+                    </div>
                   </div>
                 )}
                 {live?.error && <p style={{ color: '#dc2626', fontSize: 12, marginTop: 8 }}>{live.message}</p>}
